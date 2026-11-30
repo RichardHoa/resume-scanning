@@ -11,3 +11,7 @@ Every evaluation reads the stored HR RAG as it is, and stops with an error if th
 - The requirement text written into each report comes from the HR RAG's stored originals. There are no `--job-req`, `--hr-req` or `--force-reingest` flags.
 - Only one HR RAG is stored at a time, so switching between resume sets (CnB and Tech) means setting the HR RAG for that job first.
 - The shell jobs check for the HR RAG before starting the vLLM server, so a missing one fails in seconds rather than after extraction.
+
+## Exception: the Pipeline Performance Check
+
+The Pipeline Performance Check decomposes `hr-requirement.txt` (CnB) and `hr-requirement-tech.txt` (Tech) itself, untimed, into its own throwaway RAG folder, and never reads or touches `rag/`. It measures time, memory and failures only, so an unreviewed decomposition is acceptable there: no score it produces is a result, and every Criterion is Standard. Requiring two HR-reviewed snapshots would add a manual step for no gain in what it measures.

@@ -13,7 +13,10 @@ ROOT_DIR = os.path.dirname(SRC_DIR)
 
 # Durable inputs and state, never wiped by a run
 SCHEMAS_DIR = os.path.join(ROOT_DIR, "schemas")
-RAG_DIR = os.path.join(ROOT_DIR, "rag")
+# The Pipeline Performance Check points HR_RAG_DIR at its own throwaway HR RAG, so it never touches rag/ (ADR 0005)
+RAG_DIR = os.environ.get("HR_RAG_DIR") or os.path.join(ROOT_DIR, "rag")
+# The HR RAG's readable summary; beside a throwaway HR RAG rather than over the website's copy
+HR_RAG_FILE = os.path.join(ROOT_DIR, "hr_rag.txt") if RAG_DIR == os.path.join(ROOT_DIR, "rag") else os.path.join(RAG_DIR, "hr_rag.txt")
 APPROVED_DIR = os.path.join(ROOT_DIR, "approved_jsons")
 PDF_DIR = os.path.join(ROOT_DIR, "pdfs")
 SERVER_STATE_DIR = os.path.join(ROOT_DIR, "server_state")
@@ -33,9 +36,13 @@ CONSISTENCY_RUN_FOLDERS = ("evaluator-consistency-cnb", "evaluator-consistency-t
 ACCURACY_RUN_FOLDER = "extractor-accuracy"
 # The Bias Check's folder: it only ever tests one CnB resume; the website never reads it
 BIAS_RUN_FOLDER = "bias-cnb"
+# The Pipeline Performance Check's folder, wiped as a whole; each resume set runs in its own folder inside it, so
+# both sets' outputs and the one report sit together. The website never reads them
+PERF_RUN_FOLDER = "perf"
+PERF_SET_RUN_FOLDERS = (os.path.join(PERF_RUN_FOLDER, "cnb"), os.path.join(PERF_RUN_FOLDER, "tech"))
 RUN_FOLDER_NAMES = (
     "batch-cnb", "batch-tech", WEB_NO_SET_RUN_FOLDER, *WEB_TO_PIPELINE_RUN_FOLDER, *CONSISTENCY_RUN_FOLDERS, ACCURACY_RUN_FOLDER,
-    BIAS_RUN_FOLDER
+    BIAS_RUN_FOLDER, *PERF_SET_RUN_FOLDERS
 )
 
 LOGS_SUBDIR = "logs"
@@ -45,6 +52,18 @@ EXTRACTION_JSON_SUBDIR = "extraction_json"
 EVALUATION_JSON_SUBDIR = "evaluation_json"
 RESUME_PDF_SUBDIR = "resumes_pdf"
 TOKEN_USAGE_FILENAME = "token_usage.jsonl"
+PERF_SPANS_FILENAME = "perf_spans.jsonl"
+
+
+def run_folder_name(path: str) -> str:
+    """
+    A run folder's name as RUN_FOLDER_NAMES lists it (its path under runs/), or '' when the path is not one.
+    realpath on the parent only: the scripts' PROJECT_ROOT may reach the repo through a symlink
+    """
+    path = os.path.abspath(path)
+    real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    name = os.path.relpath(real, os.path.realpath(RUNS_DIR))
+    return name if name in RUN_FOLDER_NAMES else ""
 
 
 def _resolve_run_dir() -> str:
@@ -59,11 +78,10 @@ def _resolve_run_dir() -> str:
         path = os.path.join(ROOT_DIR, raw)
     else:
         path = os.path.join(RUNS_DIR, raw)
-    path = os.path.abspath(path)
-    # realpath: the scripts' PROJECT_ROOT may reach the repo through a symlink
-    if os.path.realpath(os.path.dirname(path)) != os.path.realpath(RUNS_DIR) or os.path.basename(path) not in RUN_FOLDER_NAMES:
+    name = run_folder_name(path)
+    if not name:
         raise RuntimeError(f"RUN_DIR must be one of {', '.join(RUN_FOLDER_NAMES)} under {RUNS_DIR}, not '{raw}'")
-    return os.path.join(RUNS_DIR, os.path.basename(path))
+    return os.path.join(RUNS_DIR, name)
 
 
 # The run folder this process writes to
@@ -78,6 +96,8 @@ EVALUATION_JSON_DIR = os.path.join(RUN_DIR, EVALUATION_JSON_SUBDIR)
 RESUME_PDF_DIR = os.path.join(RUN_DIR, RESUME_PDF_SUBDIR)
 # One JSON line per vLLM request (step, resume, prompt/completion tokens, finish reason); summarized by scripts/checks/token_stats.py
 TOKEN_USAGE_FILE = os.path.join(RUN_LOGS_DIR, TOKEN_USAGE_FILENAME)
+# One JSON line per timed pipeline step of one resume, written only when PERF_SPANS=1 (the Pipeline Performance Check)
+PERF_SPANS_FILE = os.path.join(RUN_LOGS_DIR, PERF_SPANS_FILENAME)
 
 # Run folders read from, the active one first so its copy of a resume wins: a website folder also reads its
 # resume set's pipeline folder, so a batch run can be browsed on the website

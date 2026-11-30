@@ -20,6 +20,7 @@ from src.core.config import (
 )
 from src.core.json_utils import clean_and_parse_json
 from src.core.logger import log_llm_call, log_broken_json
+from src.core.perf_spans import span
 from src.pipelines.evaluator_mocks import get_mock_candidate_feedback
 from src.pipelines.evaluator_utils import strip_identity
 from src.prompts.review_panel_prompts import (
@@ -208,18 +209,21 @@ class ReviewPanel:
                 return text
 
             # 1. Independent views
-            views = await _run_wave({
-                key: ask(agent, panelist_system_prompts[key], get_panelist_view_prompt(resume, report, standard_req, hidden_req), f"review_panel_{key}")
-                for key, agent in panelists.items()
-            })
+            with span(resume_name, "review_panel.views"):
+                views = await _run_wave({
+                    key: ask(agent, panelist_system_prompts[key], get_panelist_view_prompt(resume, report, standard_req, hidden_req), f"review_panel_{key}")
+                    for key, agent in panelists.items()
+                })
             # 2. Rebuttal Round: each Panelist reads the other two views and gives its final view
-            final_views = await _run_wave({
-                key: ask(agent, panelist_system_prompts[key], get_rebuttal_prompt(key, resume, report, standard_req, hidden_req, views), f"review_panel_{key}")
-                for key, agent in panelists.items()
-            })
+            with span(resume_name, "review_panel.rebuttal"):
+                final_views = await _run_wave({
+                    key: ask(agent, panelist_system_prompts[key], get_rebuttal_prompt(key, resume, report, standard_req, hidden_req, views), f"review_panel_{key}")
+                    for key, agent in panelists.items()
+                })
             # 3. Coordinator: merges the final views; sees no resume JSON
             coordinator_prompt = get_coordinator_prompt(report, standard_req, hidden_req, final_views)
-            raw = await ask(coordinator, coordinator_system_prompt, coordinator_prompt, COORDINATOR_LOG_CATEGORY)
+            with span(resume_name, "review_panel.coordinator"):
+                raw = await ask(coordinator, coordinator_system_prompt, coordinator_prompt, COORDINATOR_LOG_CATEGORY)
 
         feedback = _validate_coordinator_output(clean_and_parse_json(raw))
         if feedback is None:

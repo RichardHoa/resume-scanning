@@ -132,6 +132,14 @@ _Avoid_: gold label, expected output, answer key (collides with Evaluation Order
 A developer check that extracts each resume that has a Ground Truth Extraction 5 times and measures how often each value matches it. It replaces the extractor consistency check, which compared the runs only with each other: only accuracy matters, not run-to-run stability.
 _Avoid_: extractor consistency check, extraction benchmark
 
+**Pipeline Performance Check**:
+A developer check that runs both resume sets through the whole pipeline, as in production, and measures only how long each resume takes, how much memory the system uses and how often a resume fails. Its scores are never results: each set's HR RAG is decomposed from HR's requirement text without HR review, so no Criterion is a Must-have.
+_Avoid_: benchmark, load test, perf test
+
+**Resume Processing Time**:
+How long one resume takes from the start of its extraction to the end of its Candidate Feedback, at production concurrency, so it includes waiting behind other resumes. Setting up the system (starting the model, building or switching the HR RAG) is never part of it.
+_Avoid_: latency (alone), runtime
+
 **Repeat Evaluation**:
 One of the 5 full evaluations of the same extraction in the evaluator consistency check, each judged exactly as HR's evaluations are, with its own Category runs. Comparing them shows whether re-evaluating a candidate changes what HR sees.
 _Avoid_: run (a run is one of a Category's evaluation runs), round, iteration

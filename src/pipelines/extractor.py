@@ -17,6 +17,7 @@ import unicodedata
 from typing import Optional
 from src.core.config import DEFAULT_VLLM_URL, EXTRACTION_MARKDOWN_DIR, COMBINED_IMAGE_DPI, COMBINED_MAX_PAGES
 from src.core.logger import log_llm_call, log_broken_json, EXTRACTION_LOG_CATEGORY
+from src.core.perf_spans import span
 from src.core.json_utils import extract_json_substring, repair_truncated_json, clean_and_parse_json
 from src.providers.llm_backend import (
     PageImage, extraction_messages, prompt_log_text, run_vllm_inference, run_mock_extraction
@@ -354,6 +355,11 @@ class ResumeExtractor:
         return None, last_raw_result
 
     def extract(self, pdf_path: str, language: str = "vietnamese", max_retries: int = 5, log_dir: Optional[str] = None) -> str:
+        resume_name = os.path.splitext(os.path.basename(pdf_path))[0] if pdf_path else "resume"
+        with span(resume_name, "extraction"):
+            return self._extract(pdf_path, resume_name, language, max_retries, log_dir)
+
+    def _extract(self, pdf_path: str, resume_name: str, language: str, max_retries: int, log_dir: Optional[str]) -> str:
         pdf_warnings = []
         repaired = False
         page_images = None
@@ -362,8 +368,9 @@ class ResumeExtractor:
             resume_text = "Mock resume content converted from PDF."
         else:
             try:
-                resume_text, pdf_warnings = extract_text_from_pdf(pdf_path)
-                page_images, left_out = render_page_images(pdf_path)
+                with span(resume_name, "extraction.parse"):
+                    resume_text, pdf_warnings = extract_text_from_pdf(pdf_path)
+                    page_images, left_out = render_page_images(pdf_path)
                 if left_out:
                     pages = ", ".join(str(n) for n in left_out)
                     pdf_warnings.append(
@@ -378,9 +385,10 @@ class ResumeExtractor:
                 print(f"[Extractor Rejected] {pdf_path}: {error_msg}", file=sys.stderr)
                 return json.dumps({"error": error_msg}, ensure_ascii=False, indent=2)
 
-        final_dict, raw_result = self.extract_single_pass(
-            resume_text, pdf_path, language=language, max_retries=max_retries, page_images=page_images, log_dir=log_dir
-        )
+        with span(resume_name, "extraction.llm"):
+            final_dict, raw_result = self.extract_single_pass(
+                resume_text, pdf_path, language=language, max_retries=max_retries, page_images=page_images, log_dir=log_dir
+            )
         if final_dict is None:
             # Fallback if every retry failed to produce clean JSON
             print("Warning: Extraction failed to produce clean JSON. Attempting auto-repair...", file=sys.stderr)
@@ -396,7 +404,8 @@ class ResumeExtractor:
         if isinstance(final_dict, dict):
             if "error" in final_dict:
                 return json.dumps(final_dict, ensure_ascii=False, indent=2)
-            warnings = check_extracted_fields_in_markdown(final_dict, resume_text)
+            with span(resume_name, "extraction.fidelity"):
+                warnings = check_extracted_fields_in_markdown(final_dict, resume_text)
             if pdf_warnings:
                 warnings.extend(pdf_warnings)
             if repaired:

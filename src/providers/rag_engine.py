@@ -13,7 +13,7 @@ import json
 import threading
 from datetime import datetime
 from typing import Dict, List, Any, Optional
-from src.core.config import ROOT_DIR, RAG_DIR, DEFAULT_EMBEDDING_MODEL, HR_CHECK_ITEMS_KEY, DEFAULT_IMPORTANCE
+from src.core.config import RAG_DIR, HR_RAG_FILE, DEFAULT_EMBEDDING_MODEL, HR_CHECK_ITEMS_KEY, DEFAULT_IMPORTANCE
 from src.core.importance import normalize_importance, split_criterion_item, base_weight
 from src.providers.rag_exporter import export_hr_rag_file, get_stored_rag_summary
 
@@ -242,10 +242,9 @@ class LocalCriteriaRAG:
             except Exception as e:
                 print(f"[LocalRAG Warning] Could not remove criteria_rag.json: {e}", file=sys.stderr)
 
-        hr_rag_path = os.path.join(ROOT_DIR, "hr_rag.txt")
-        if os.path.exists(hr_rag_path):
+        if os.path.exists(HR_RAG_FILE):
             try:
-                os.remove(hr_rag_path)
+                os.remove(HR_RAG_FILE)
             except Exception as e:
                 print(f"[LocalRAG Warning] Could not remove hr_rag.txt: {e}", file=sys.stderr)
 
@@ -450,7 +449,7 @@ class LocalCriteriaRAG:
                 for doc in self.documents if doc.get("category") == category
             }
 
-    def export_hr_rag_file(self, standard_req: str, hidden_req: str, decomposed: Dict[str, List[Any]], output_path: str = "hr_rag.txt"):
+    def export_hr_rag_file(self, standard_req: str, hidden_req: str, decomposed: Dict[str, List[Any]], output_path: str = HR_RAG_FILE):
         """Exports a summary detailing how HR requirements are classified into 5 RAG dimensions."""
         export_hr_rag_file(standard_req, hidden_req, decomposed, output_path)
 

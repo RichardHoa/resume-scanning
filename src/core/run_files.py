@@ -19,7 +19,7 @@ from typing import List, Optional
 
 from src.core.config import (
     RUN_DIR, EXTRACTION_JSON_SUBDIR, EXTRACTION_MARKDOWN_SUBDIR, EVALUATION_JSON_SUBDIR, RESUME_PDF_SUBDIR,
-    PROMPT_LOGS_SUBDIR, LOGS_SUBDIR, TOKEN_USAGE_FILENAME, RUN_FOLDER_NAMES
+    PROMPT_LOGS_SUBDIR, LOGS_SUBDIR, TOKEN_USAGE_FILENAME, run_folder_name
 )
 from src.core.logger import safe_log_name, EXTRACTION_LOG_CATEGORY, BROKEN_JSON_LOG_SUBDIR, HR_RAG_LOG_NAME
 from src.providers.vllm_client import forget_resume_usage, EXTRACTION_STEP
@@ -75,7 +75,7 @@ def run_dir_of_extraction(resume_json_path: Optional[str], default: str) -> str:
     if resume_json_path:
         extraction_dir = os.path.dirname(os.path.abspath(resume_json_path))
         run_dir = os.path.dirname(extraction_dir)
-        if os.path.basename(extraction_dir) == EXTRACTION_JSON_SUBDIR and os.path.basename(run_dir) in RUN_FOLDER_NAMES:
+        if os.path.basename(extraction_dir) == EXTRACTION_JSON_SUBDIR and run_folder_name(run_dir):
             return run_dir
     return default
 

@@ -4,7 +4,7 @@
 #
 # Moves to the repository root and exports PROJECT_ROOT, SCRIPT_DIR and PYTHONPATH; reads VLLM_MAX_MODEL_LEN from
 # src/core/config.py; gives require_hr_rag and the run-folder helpers (use_*_run_dir, reset_run_dir,
-# reset_run_dir_evaluations). Source it after activating resume_env: it runs python3.
+# reset_run_dir_evaluations, reset_perf_run_dir). Source it after activating resume_env: it runs python3.
 # ---------------------------------------------------------------------------
 
 # Resolve repository root directory (this file is scripts/lib/config.sh)
@@ -63,6 +63,23 @@ use_accuracy_run_dir() {
 # The Bias Check's run folder, runs/bias-cnb: it only ever tests one CnB resume
 use_bias_run_dir() {
   _use_run_dir bias CnB
+}
+
+# The Pipeline Performance Check's folder for one resume set, runs/perf/cnb or runs/perf/tech, with its own throwaway
+# HR RAG in rag/ inside it (HR_RAG_DIR), so the check never touches the website's rag/ (ADR 0005). Call with the dataset, "CnB" or "Tech"
+use_perf_run_dir() {
+  if [ "$1" = "Tech" ]; then
+    _export_run_dir "$PROJECT_ROOT/runs/perf/tech"
+  else
+    _export_run_dir "$PROJECT_ROOT/runs/perf/cnb"
+  fi
+  export HR_RAG_DIR="$RUN_DIR/rag"
+}
+
+# Empties runs/perf, both resume sets' folders and the report, so it holds exactly one pass of the check
+reset_perf_run_dir() {
+  rm -rf "${PROJECT_ROOT:?}/runs/perf"
+  mkdir -p "$PROJECT_ROOT/runs/perf"
 }
 
 # Exports RUN_DIR as runs/<prefix>-cnb or runs/<prefix>-tech, and its subfolders

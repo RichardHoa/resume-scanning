@@ -76,6 +76,7 @@ Every output lives in one run folder under `runs/` (ADR 0004):
 | `extractor-accuracy` | the Extractor Accuracy Check | at the start of the check |
 | `evaluator-consistency-{cnb,tech}` | the evaluator consistency check | at the start of the check |
 | `bias-cnb` | the Bias Check | at the start of each check |
+| `perf` (`perf/cnb`, `perf/tech` inside) | the Pipeline Performance Check; each set also holds its throwaway HR RAG in `rag/` | at the start of the check |
 
 Each holds `logs/` (job, vLLM and extractor/evaluator logs, `token_usage.jsonl`), `prompt_logs/<resume>/<category>/`,
 `extraction_markdown/`, `extraction_json/`, `evaluation_json/` and `resumes_pdf/`. The website also shows the
@@ -144,6 +145,7 @@ requirements). `[model]` defaults to the default profile.
 | --- | --- | --- |
 | `sbatch scripts/checks/extractor_accuracy.sh [model]` | Extracts every resume with a Ground Truth Extraction (`data/extraction_ground_truth/`) 5 times and reports how often each value matches it | `runs/extractor-accuracy/accuracy_report.md` |
 | `sbatch scripts/checks/evaluator_consistency.sh [model] --cnb\|--tech` | Extracts one set once, then runs 5 Repeat Evaluations and reports what flips (needs the HR RAG) | `runs/evaluator-consistency-*/evaluator_consistency_report.md` |
+| `sbatch scripts/checks/pipeline_performance.sh [model]` | Runs both sets through the whole pipeline at production settings and measures time per resume and step (by PDF length), memory and failures. Decomposes `hr-requirement.txt` / `hr-requirement-tech.txt` into its own HR RAGs, never `rag/` | `runs/perf/report.md` |
 | `sbatch scripts/checks/evaluator_bias.sh [--<category>]` | The Bias Check on one fixed CnB resume, default model only (needs the CnB HR RAG) | `runs/bias-cnb/report.html` |
 
 `python3 scripts/checks/token_stats.py` summarizes a run folder's token usage per pipeline step (`RUN_DIR=batch-tech`

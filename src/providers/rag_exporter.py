@@ -5,7 +5,7 @@ import os
 import sys
 from datetime import datetime
 from typing import Dict, List, Any
-from src.core.config import ROOT_DIR, HR_CHECK_ITEMS_KEY, IMPORTANCE_LEVELS, DEFAULT_IMPORTANCE, MUST_HAVE, NICE_TO_HAVE
+from src.core.config import HR_RAG_FILE, HR_CHECK_ITEMS_KEY, IMPORTANCE_LEVELS, DEFAULT_IMPORTANCE, MUST_HAVE, NICE_TO_HAVE
 from src.core.importance import normalize_importance, split_criterion_item
 
 
@@ -18,7 +18,7 @@ def export_hr_rag_file(
     standard_req: str,
     hidden_req: str,
     decomposed: Dict[str, List[Any]],
-    output_path: str = "hr_rag.txt"
+    output_path: str = HR_RAG_FILE
 ):
     """Exports a summary detailing how HR requirements are classified into 5 RAG dimensions."""
     lines = [
@@ -126,10 +126,9 @@ def get_stored_rag_summary(rag_inst: Any) -> Dict[str, Any]:
             print(f"[RAG Summary Warning] Document with unknown category '{raw_cat}' skipped from summary (id={doc.get('id', 'unknown')}).", file=sys.stderr)
 
     hr_rag_content = ""
-    hr_rag_path = os.path.join(ROOT_DIR, "hr_rag.txt")
-    if os.path.exists(hr_rag_path):
+    if os.path.exists(HR_RAG_FILE):
         try:
-            with open(hr_rag_path, "r", encoding="utf-8") as f:
+            with open(HR_RAG_FILE, "r", encoding="utf-8") as f:
                 hr_rag_content = f.read()
         except Exception:
             pass

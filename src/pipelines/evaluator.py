@@ -23,6 +23,7 @@ from src.core.config import (
 from src.core.logger import log_llm_call, log_broken_json, HR_RAG_LOG_NAME
 from src.core.json_utils import clean_and_parse_json
 from src.core.language import is_english
+from src.core.perf_spans import span
 from src.providers.rag_engine import LocalCriteriaRAG
 from src.prompts.evaluator_prompts import (
     get_evaluator_system_prompt,
@@ -299,9 +300,10 @@ class ResumeEvaluator:
         def _evaluate_dimension_task(item):
             cat_key, cat_name = item
             try:
-                return cat_key, self._evaluate_single_category(
-                    cat_key, cat_name, resume_data, resume_name, num_evaluations, language=eff_language, log_dir=log_dir
-                )
+                with span(resume_name, f"evaluation.category.{cat_key}"):
+                    return cat_key, self._evaluate_single_category(
+                        cat_key, cat_name, resume_data, resume_name, num_evaluations, language=eff_language, log_dir=log_dir
+                    )
             except Exception as e:
                 import traceback
                 print(f"[Category Eval Error] Exception during execution for '{cat_name}': {e}\n{traceback.format_exc()}", file=sys.stderr)
@@ -386,11 +388,13 @@ class ResumeEvaluator:
             return self._scanned_resume_report(resume_data, standard_req, hidden_req, resume_name, output_dir,
                                                output_path, resume_path, eff_language)
 
-        # 2. Evaluate each category
-        outcomes = self._evaluate_all_categories(resume_data, resume_name, num_evaluations, language=eff_language, log_dir=log_dir)
+        with span(resume_name, "evaluation"):
+            # 2. Evaluate each category
+            outcomes = self._evaluate_all_categories(resume_data, resume_name, num_evaluations, language=eff_language, log_dir=log_dir)
 
-        # 3. Score the candidate
-        scored = score_candidate(outcomes, num_evaluations, eff_language)
+            # 3. Score the candidate
+            with span(resume_name, "evaluation.scoring"):
+                scored = score_candidate(outcomes, num_evaluations, eff_language)
         for cat_key, outcome in outcomes.items():
             # A crashed Category logged its error instead
             if outcome.error is None:
@@ -447,10 +451,11 @@ class ResumeEvaluator:
         # separate object and never touches the scores; a panel failure is recorded in it and the evaluation is still saved
         if not scored.failed_categories and not scored.must_have_rejection:
             if generate_feedback:
-                evaluation_output["candidate_feedback"] = self.review_panel.review(
-                    evaluation_output, resume_data, standard_req, hidden_req,
-                    language=eff_language, resume_name=resume_name, log_dir=log_dir
-                )
+                with span(resume_name, "review_panel"):
+                    evaluation_output["candidate_feedback"] = self.review_panel.review(
+                        evaluation_output, resume_data, standard_req, hidden_req,
+                        language=eff_language, resume_name=resume_name, log_dir=log_dir
+                    )
             else:
                 evaluation_output["candidate_feedback"] = {"status": "skipped"}
 
