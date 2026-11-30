@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Extractor Accuracy Check — extracts every resume that has a Ground Truth Extraction 5 times and compares each
-value against it (.scratch/extractor-accuracy/spec.md).
+Extractor Accuracy Check — extracts every resume that has a Ground Truth Extraction 20 times and compares each
+value against it.
 
 Run once, with RUN_DIR set to runs/extractor-accuracy (scripts/checks/extractor_accuracy.sh does both). Extracts the
 CnB resumes, then the Tech ones, each set under its own Reference Date. Writes extraction_json/<resume>/run-<n>.json

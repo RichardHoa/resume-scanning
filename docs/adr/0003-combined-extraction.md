@@ -15,5 +15,5 @@ There is no text-only mode and no flag to choose one. With one mode, a resume is
 
 - Extraction needs a model profile that can see images (`VLLM_VISION=1`). Every job and the web server refuse a profile that cannot, before anything is wiped. vLLM is always served with vision on (`serve_vision_on`), which costs GPU memory.
 - At most `COMBINED_MAX_PAGES` (6) pages are shown, at 150 DPI. Longer resumes get a warning naming the pages read from text only.
-- PyMuPDF sometimes splits a value that the model extracts whole from the image, which can trigger a false "not found" warning. So the fidelity match also accepts values found without spaces, bullet by bullet, word by word within a short stretch of text, and a language named from its certificate (`.scratch/fidelity-checker/spec.md`). Every value must still come from the text layer.
+- PyMuPDF sometimes splits a value that the model extracts whole from the image, which can trigger a false "not found" warning. So the fidelity match also accepts values found without spaces, bullet by bullet, word by word within a short stretch of text, and a language named from its certificate. Every value must still come from the text layer.
 - The mock extractor sends no images, because it has no server to send them to.

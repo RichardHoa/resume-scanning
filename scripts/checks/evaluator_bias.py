@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI entry point for the Bias Check (.scratch/bias-check/spec.md): whether a Category's score depends on the order its
+CLI entry point for the Bias Check: whether a Category's score depends on the order its
 prompt content is given in. Extracts the one fixed CnB resume from its PDF with Combined Extraction, then runs each
 category's Baseline and Shuffle Kinds as production Category runs on the default model, one run per Bias Repetition
 (DEFAULT_NUM_EVALUATIONS). Each ordering's runs are combined into a Category Score as production combines them and

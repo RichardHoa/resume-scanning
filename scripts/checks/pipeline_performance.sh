@@ -17,7 +17,7 @@
 #
 # Runs both resume sets, CnB then Tech, through the whole production pipeline on one vLLM server (extraction with
 # 6 workers, evaluation at the profile's request concurrency, every Category run DEFAULT_NUM_EVALUATIONS times, the
-# Review Panel) and measures only time, memory and failures (.scratch/pipeline-performance/spec.md). Scores are never
+# Review Panel) and measures only time, memory and failures. Scores are never
 # results. Wipes runs/perf first; the report is runs/perf/report.md.
 #
 # Each set's HR RAG is decomposed, untimed and without HR review, from hr-requirement.txt (CnB) or

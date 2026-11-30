@@ -104,6 +104,10 @@ _Avoid_: resume feedback, summary (alone), report
 An evaluation in which at least one Category could not be scored. The whole candidate is marked as an error that needs a full rerun: its partial score is not ranked or shown as a result, and no Candidate Feedback is produced.
 _Avoid_: partial evaluation, partial failure
 
+**Resume Set**:
+The resumes of everyone who applied for one job, together with that job's requirement text and HR's Evaluation Order. There are two: **CnB** (a C&B officer in human resources) and **Tech** (a bridge engineer between a Vietnamese team and Japanese clients, called **BridgeEngineer** in the technical report).
+_Avoid_: dataset (alone), BridgeEngineer in code and commands
+
 **Scanned Resume**:
 A resume PDF in which no page has text the system can read, only pictures of text. It is rejected before extraction: never extracted, evaluated or ranked, because resumes can be in any language and the system does not read text from images. It still appears in the results list, unranked and marked as scanned, so HR can ask the candidate for a PDF with selectable text. Distinct from a Failed Evaluation, which a rerun can fix; a Scanned Resume needs a new file from the candidate. A resume where only some pages lack text (e.g. a scanned certificate attached) is not a Scanned Resume: its text pages are read and HR is warned to check the others by hand.
 _Avoid_: OCR resume, image PDF, unreadable resume

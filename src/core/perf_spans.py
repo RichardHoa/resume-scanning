@@ -1,5 +1,5 @@
 """
-Step timings for the Pipeline Performance Check (.scratch/pipeline-performance/spec.md).
+Step timings for the Pipeline Performance Check.
 
 Off unless PERF_SPANS=1, so production runs write nothing. Each span is one JSON line in the run folder's
 logs/perf_spans.jsonl, with wall-clock start and end, so the report can sum a resume's steps and find a resume set's

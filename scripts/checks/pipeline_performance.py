@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Pipeline Performance Check — the helpers scripts/checks/pipeline_performance.sh runs around the production pipeline
-(.scratch/pipeline-performance/spec.md):
+Pipeline Performance Check — the helpers scripts/checks/pipeline_performance.sh runs around the production pipeline:
 
   decompose  builds one resume set's throwaway HR RAG from HR's requirement text, untimed (exception in ADR 0005)
   sample     samples GPU memory and utilisation, process memory and the vLLM KV cache once a second until killed
@@ -612,7 +611,7 @@ def report(_args) -> int:
 
     sections = [
         "# Pipeline Performance Check",
-        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')} on the compute node. Spec: `.scratch/pipeline-performance/spec.md`.",
+        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')} on the compute node.",
         "Both resume sets ran through the whole production pipeline (extraction, every Category's evaluation runs, "
         "scoring, Review Panel) on one vLLM server, CnB then Tech. **Resume Processing Time** is one resume's "
         "extraction + evaluation + Review Panel time, in seconds. Starting the model, building each set's HR RAG and "

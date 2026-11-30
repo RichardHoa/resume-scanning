@@ -15,9 +15,9 @@
 #
 # Usage: sbatch scripts/checks/extractor_accuracy.sh [model]
 #
-# Extracts every resume that has a Ground Truth Extraction in data/extraction_ground_truth 5 times, CnB then Tech,
-# on one vLLM server, and reports how often each value matches the ground truth (.scratch/extractor-accuracy/spec.md).
-# Wipes runs/extractor-accuracy first; it holds the 5 extraction JSONs per resume and accuracy_report.md / .json.
+# Extracts every resume that has a Ground Truth Extraction in data/extraction_ground_truth 20 times, CnB then Tech,
+# on one vLLM server, and reports how often each value matches the ground truth.
+# Wipes runs/extractor-accuracy first; it holds the 20 extraction JSONs per resume and accuracy_report.md / .json.
 # No evaluation runs, so no HR RAG is needed. The Tech set's Reference Date is December 2015, as in the extract and
 # evaluate job.
 #

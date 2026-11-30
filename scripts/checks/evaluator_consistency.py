@@ -3,7 +3,7 @@
 Evaluator Consistency Check — extracts every resume of one resume set once, evaluates that extraction 5 times
 (5 Repeat Evaluations, each a full production evaluation) and reports what changes between them: the Match
 Recommendation, the Must-have Rejection, the Overall and Category Scores, and each Verdict HR sees, with the
-reasoning behind each Verdict a Criterion flipped between (.scratch/evaluator-consistency/spec.md).
+reasoning behind each Verdict a Criterion flipped between.
 
 Run with RUN_DIR set to the resume set's evaluator consistency run folder (scripts/checks/evaluator_consistency.sh).
 Writes extraction_json/<resume>.json, evaluation_json/<resume>/eval-<n>.json and

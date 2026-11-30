@@ -9,3 +9,10 @@ resumes_pdf
 
 /runs
 /export
+.scratch
+/rag
+/logging
+/pdfs
+hr-requirement*.txt
+evaluation_order*.txt
+hr_rag.txt

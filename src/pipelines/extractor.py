@@ -35,7 +35,7 @@ REPAIRED_EXTRACTION_WARNING = (
     "fields after the cut may be missing."
 )
 
-# Fidelity check thresholds, chosen on the 2026-10-25 consistency runs (see docs/research/extractor-consistency-2026-10-25.md).
+# Fidelity check thresholds, chosen on the 2026-10-25 consistency runs.
 # A segment shorter than this (in tokens) is only accepted if the whole value also passes the ordered window
 FIDELITY_SHORT_SEGMENT_TOKENS = 3
 # The ordered window spans value length + max(value length, this) markdown tokens

@@ -18,7 +18,7 @@
 # Extracts every resume of one resume set once, then evaluates that extraction 5 times (5 Repeat Evaluations, each
 # with the production Category runs) and writes a report of what changes between them: Match Recommendation,
 # Must-have Rejection, Overall and Category Scores, and each Verdict, with the reasoning behind each flipped Verdict
-# (.scratch/evaluator-consistency/spec.md). No Review Panel runs.
+# No Review Panel runs.
 #
 # Only one HR RAG is stored, so set the resume set's HR RAG on the website's RAG page before submitting. Wipes
 # runs/evaluator-consistency-cnb (--cnb) or runs/evaluator-consistency-tech (--tech) first; it holds the set's one

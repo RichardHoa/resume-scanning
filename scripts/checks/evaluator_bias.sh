@@ -11,7 +11,7 @@
 #SBATCH --error=logging/slurm_eval_bias_%j.err
 
 # -----------------------------------------------------------------------------
-# SLURM Batch Job Script for the Bias Check (.scratch/bias-check/spec.md)
+# SLURM Batch Job Script for the Bias Check
 # Usage:
 #   sbatch scripts/checks/evaluator_bias.sh [category flags] [--dry-run]
 #   sbatch scripts/checks/evaluator_bias.sh                  (all 4 categories)
