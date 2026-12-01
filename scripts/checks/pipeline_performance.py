@@ -250,6 +250,10 @@ def collect_set(set_name: str, folder: str) -> list[dict]:
             "tokens": tokens.get(name, []),
         }
         evaluation = _read_json(os.path.join(run_dir, EVALUATION_JSON_SUBDIR, evaluation_report_filename(name)))
+        record["criteria"] = {
+            cat_key: len(dim.get("retrieved_criteria") or [])
+            for cat_key, dim in ((evaluation or {}).get("dimension_scores") or {}).items()
+        }
         record["outcome"], record["reason"] = _outcome(extraction, evaluation, span_errors)
         # A failed extraction is still evaluated, as in production; its time until failure ends with the extraction
         if record["outcome"] == "extraction_error":
@@ -393,6 +397,99 @@ def text_length_section(ok: list[dict]) -> str:
         + _table(["Set", "Resume", "Pages", "Characters", "Resume Processing Time (s)"], point_rows)
         + "\n\n</details>",
     ])
+
+
+def set_criteria(records: list[dict]) -> dict[str, int]:
+    """
+    Each Category's Criteria count in the set's HR RAG. Every resume is judged on the same Criteria, but a crashed
+    Category's report lists none, hence the largest count any report gives.
+    """
+    from src.core.config import CATEGORY_LABELS
+    return {cat: max((r["criteria"].get(cat, 0) for r in records), default=0) for cat in CATEGORY_LABELS}
+
+
+def criteria_section(by_set: dict, windows: dict) -> str:
+    """
+    How the Criteria count drives the time: each Category judges all its Criteria in one call per run, so more
+    Criteria means longer calls, not more of them.
+    """
+    import numpy
+    from src.core.config import CATEGORY_LABELS, DEFAULT_NUM_EVALUATIONS
+
+    counts = {set_name: set_criteria(records) for set_name, records in by_set.items()}
+    count_rows = [[cat, *[counts[s][cat] for s in by_set]] for cat in CATEGORY_LABELS]
+    count_rows.append(["**Total**", *[sum(counts[s].values()) for s in by_set]])
+    parts = [_table(["Category", *by_set], count_rows)]
+
+    points, rows = [], []
+    for set_name, records in by_set.items():
+        ok = [r for r in records if r["outcome"] == "ok"]
+        slowest = defaultdict(int)
+        for r in ok:
+            cat_times = {cat: r["steps"].get(f"evaluation.category.{cat}", 0.0) for cat in CATEGORY_LABELS}
+            if any(cat_times.values()):
+                slowest[max(cat_times, key=cat_times.get)] += 1
+        for cat in CATEGORY_LABELS:
+            n = counts[set_name][cat]
+            calls = [t for r in ok for t in r["tokens"] if t["step"] == cat and t.get("completion_tokens") is not None]
+            times = [r["steps"][f"evaluation.category.{cat}"] for r in ok if f"evaluation.category.{cat}" in r["steps"]]
+            if not n or not calls or not times:
+                continue
+            prompt = sum(t.get("prompt_tokens") or 0 for t in calls) / len(calls)
+            completion = sum(t["completion_tokens"] for t in calls) / len(calls)
+            seconds = sum(times) / len(times)
+            points.append((n, completion, seconds))
+            rows.append([
+                set_name, cat, n, len(calls), _f(prompt, 0), _f(completion, 0), _f(completion / n, 0),
+                _f(seconds), _f(seconds / n), f"{slowest[cat]} of {len(ok)}"
+            ])
+    parts.append(_table(
+        ["Set", "Category", "Criteria", "Calls", "Prompt mean", "Completion mean", "Completion per Criterion",
+         "Category time mean (s)", "Seconds per Criterion", "Slowest Category for"],
+        rows
+    ))
+
+    xs = numpy.array([p[0] for p in points], dtype=float)
+    if len(points) < 3 or len(set(xs)) < 2:
+        parts.append("_Too few Categories with different Criteria counts to fit how the time grows with them._")
+        return "\n\n".join(parts)
+    completions = numpy.array([p[1] for p in points], dtype=float)
+    seconds = numpy.array([p[2] for p in points], dtype=float)
+    tokens_slope, tokens_intercept = numpy.polyfit(xs, completions, 1)
+    time_slope, _ = numpy.polyfit(xs, seconds, 1)
+    parts.append(
+        f"Across the {len(points)} rows above, a straight-line fit gives **{tokens_slope:.0f} more output tokens per "
+        f"call for each extra Criterion** (r = {numpy.corrcoef(xs, completions)[0, 1]:.2f}; a call writes "
+        f"{tokens_intercept:.0f} tokens regardless) and **{time_slope:.0f} s more Category time per Criterion** "
+        f"(r = {numpy.corrcoef(xs, seconds)[0, 1]:.2f}). The Categories also differ in their prompts and the resume "
+        "fields they read, so both slopes mix the Criteria count with those differences."
+    )
+
+    extra_tokens = tokens_slope * DEFAULT_NUM_EVALUATIONS
+    estimate_rows = []
+    for set_name, records in by_set.items():
+        ok = [r for r in records if r["outcome"] == "ok"]
+        if not ok:
+            continue
+        per_resume = sum(sum(t.get("completion_tokens") or 0 for t in r["tokens"]) for r in ok) / len(ok)
+        share = extra_tokens / per_resume
+        processing = sum(r["total_seconds"] for r in ok) / len(ok)
+        clock = sum(end - start for start, end in windows[set_name])
+        estimate_rows.append([
+            set_name, _f(per_resume, 0), f"{_f(100 * share)}%", _f(processing * share), _f(clock * share / 60)
+        ])
+    parts.append(
+        f"**One more Criterion in any Category, end to end.** It adds about {extra_tokens:.0f} output tokens per "
+        f"resume ({tokens_slope:.0f} × {DEFAULT_NUM_EVALUATIONS} runs). Under a full batch the server is limited by "
+        "the tokens it writes, so a resume's time and the set's clock time are taken to grow in proportion to its "
+        "output tokens. The estimate leaves out the longer prompts (the Category's and the Review Panel's) and any "
+        "extra retries."
+    )
+    parts.append(_table(
+        ["Set", "Output tokens per resume", "Added output", "Added Resume Processing Time (s)", "Added clock time (min)"],
+        estimate_rows
+    ))
+    return "\n\n".join(parts)
 
 
 def phase_windows(set_name: str, folder: str) -> list[tuple[float, float]]:
@@ -625,21 +722,27 @@ def report(_args) -> int:
         "## 4. Time per step\n\nSeconds per resume, fully processed resumes only. Category rows run in parallel "
         "with each other, so they don't add up to Evaluation. Percentiles are linearly interpolated; with under 100 "
         "resumes p99 sits close to max.\n\n" + "\n\n".join(step_sections),
-        "## 5. Throughput\n\nClock time is each set's extraction phase plus its evaluation phase (Category runs and "
+        "## 5. Criteria\n\nEach set's Criteria per Category, as its evaluation reports retrieved them; every resume "
+        "in a set is judged on the same ones. A Category judges all its Criteria in one call per run, writing a "
+        "reasoning and a Verdict for each, so the count changes how much each call writes, not how many calls there "
+        "are. The rows below count every call of the fully processed resumes, retries included. Categories run in "
+        "parallel, so *Slowest Category for* counts the resumes whose Evaluation waited on that Category.\n\n"
+        + criteria_section(by_set, windows),
+        "## 6. Throughput\n\nClock time is each set's extraction phase plus its evaluation phase (Category runs and "
         "Review Panel), without the setup between them.\n\n"
         + _table(["Set", "Resumes counted", "Fully processed", "Clock time (min)", "Resumes/min (counted)", "Resumes/min (fully processed)"],
                  throughput_rows(by_set, windows)),
-        "## 6. Tokens\n\nEvery vLLM request made for the counted resumes (the untimed HR RAG decomposition is left out).\n\n"
+        "## 7. Tokens\n\nEvery vLLM request made for the counted resumes (the untimed HR RAG decomposition is left out).\n\n"
         + token_table(every),
-        "## 7. Memory\n\nSampled once a second during the timed windows only. vLLM reserves most GPU memory when it "
+        "## 8. Memory\n\nSampled once a second during the timed windows only. vLLM reserves most GPU memory when it "
         "starts (`--gpu-memory-utilization`), so GPU memory barely moves; the KV cache shows how much of that "
         "reservation the work used. Pipeline RSS is the extraction or evaluation process."
         + ("" if kv_available else " The vLLM metrics endpoint gave no KV cache usage, so those columns are empty.")
         + "\n\n" + _table(memory_headers, memory_rows(samples, windows)),
-        "## 8. Failures\n\nRates are shares of the resumes counted: every resume PDF except Scanned Resumes "
+        "## 9. Failures\n\nRates are shares of the resumes counted: every resume PDF except Scanned Resumes "
         "(`.docx` files and Scanned Resumes are not counted). Time until failure is left out of every other "
         "statistic.\n\n" + failure_section(by_set),
-        "## 9. Notes\n\n"
+        "## 10. Notes\n\n"
         "- Production concurrency: each resume's times include waiting behind the other resumes in flight, so they "
         "measure the system under a full batch, not one resume alone.\n"
         "- No warm-up: the first resumes include the cold start (CUDA graphs, empty prefix cache), which shows in the "
