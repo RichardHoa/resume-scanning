@@ -16,3 +16,4 @@ resumes_pdf
 hr-requirement*.txt
 evaluation_order*.txt
 hr_rag.txt
+/data

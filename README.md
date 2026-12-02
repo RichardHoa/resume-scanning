@@ -43,16 +43,17 @@ way. Every file outside git:
 | Path (from the repo root) | Contents | Used by |
 | --- | --- | --- |
 | `Vietnamese-dataset/CnB/*.pdf` | The 38 CnB resumes (§3.2.2) | Every experiment |
-| `Vietnamese-dataset/Tech/*.pdf` | The 53 BridgeEngineer resumes (§3.2.3) | Every BridgeEngineer run; Exp 2, Exp 3 |
-| `hr-requirement.txt` | The CnB job's requirement text (see format below) | Setting the HR RAG |
-| `hr-requirement-tech.txt` | The BridgeEngineer job's requirement text | Setting the HR RAG |
+| `Vietnamese-dataset/Tech/*.pdf` | The 53 BridgeEngineer resumes (§3.2.3) | Every BridgeEngineer run; Exp 2, 3, 4 |
+| `hr-requirement.txt` | The CnB job's requirement text (see format below) | Setting the HR RAG; Exp 4 |
+| `hr-requirement-tech.txt` | The BridgeEngineer job's requirement text | Setting the HR RAG; Exp 4 |
 | `evaluation_order.txt` | HR's CnB ranking (see format below) | The website's tier view only; never the scores |
 | `evaluation_order_tech.txt` | HR's BridgeEngineer ranking (top 10 in rank order) | Same |
+| `data/extraction_ground_truth/*.json` | Exp 2's 10 ground truths, checked by hand | Exp 2 |
 | `rag/` | The stored HR RAG | Built on the website (below), never by hand |
 
-Exp 1 uses one fixed CnB resume, `Vietnamese-dataset/CnB/CnB - Nguyen Ho Mi Sa.pdf`. Already in git:
-`data/extraction_ground_truth/` (Exp 2's ground truths) and `schemas/qwen_schema.json` (the structured resume record). Each ground-truth file must have a PDF with the same
-name in `Vietnamese-dataset/CnB/` or `Vietnamese-dataset/Tech/`.
+Exp 1 uses one fixed CnB resume, `Vietnamese-dataset/CnB/CnB - Nguyen Ho Mi Sa.pdf`. Each ground-truth file must have
+a PDF with the same name in `Vietnamese-dataset/CnB/` or `Vietnamese-dataset/Tech/`. The structured resume record,
+`schemas/qwen_schema.json`, is in git.
 
 **`hr-requirement.txt` format.** The job's requirements as free text. An optional line of only dashes separates the
 standard requirements (skills, experience, education) from HR's culture-fit requirements:
@@ -169,7 +170,7 @@ Report: `runs/bias-cnb/report.html`.
 sbatch scripts/checks/extractor_accuracy.sh
 ```
 
-Needs the PDFs for the 10 ground truths in `data/extraction_ground_truth/`, but no HR RAG. Report:
+Needs the 10 ground truths in `data/extraction_ground_truth/` and their PDFs, but no HR RAG. Report:
 `runs/extractor-accuracy/accuracy_report.md` (plus `.json`), with accuracy per field and the four outcomes (correct,
 wrong, missed, invented).
 
@@ -197,13 +198,26 @@ Report: `runs/evaluator-consistency-cnb/evaluator_consistency_report.md` (`-tech
 
 ---
 
+## Experiment 4: How long does the system take, and what does it use? (Appendix D)
+
+Both resume sets, CnB then BridgeEngineer, go through the whole system at production settings on one vLLM server. The
+check measures only time per resume and per step, memory, and failures; it never looks at the scores.
+
+```bash
+sbatch scripts/checks/pipeline_performance.sh
+```
+
+Needs `hr-requirement.txt` and `hr-requirement-tech.txt`, but not the HR RAG: it builds its own throwaway HR RAGs from
+them (untimed, without HR review) under `runs/perf/` and never touches `rag/`. Report: `runs/perf/report.md`.
+
+---
+
 ## Other tools
 
 These aren't part of the report.
 
 | Command | What it does |
 | --- | --- |
-| `sbatch scripts/checks/pipeline_performance.sh` | Time per resume and per step, memory, and failures over both sets at production settings. Builds its own throwaway HR RAGs from `hr-requirement*.txt` and never touches `rag/`. Report: `runs/perf/report.md`. |
 | `sbatch scripts/pipeline/extract.sh --cnb\|--tech` | Reading only, no judging |
 | `sbatch scripts/pipeline/evaluate.sh --cnb\|--tech` | Re-judges the records already read in `runs/batch-*` |
 | `sbatch scripts/pipeline/feedback.sh` | Fills in missing review-panel feedback in existing reports without re-scoring |
@@ -226,11 +240,10 @@ src/
   bias/          the order-bias check (Exp 1)
 scripts/
   pipeline/      batch jobs for the system
-  checks/        Exp 1–3 and the performance check
+  checks/        Exp 1–4
   lib/           shared shell helpers and model profiles
   server.sh      starts and stops vLLM and the website
 schemas/         the structured resume record
-data/            Exp 2 ground truths
 docs/adr/        design decisions
 GLOSSARY.md      project vocabulary
 ```
